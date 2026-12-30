@@ -8,3 +8,4 @@ import ProjSeminorm.Counterexample
 import ProjSeminorm.CancellationTrick
 import ProjSeminorm.SchneiderReduction
 import ProjSeminorm.L1CrossProperty
+import ProjSeminorm.CrossPropertyFails

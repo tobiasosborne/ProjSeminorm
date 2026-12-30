@@ -1,5 +1,16 @@
 # HANDOFF: Projective Seminorm Multiplicativity on Pure Tensors
 
+> **RESOLVED (Session 28, 2026-12-30): the answer is NO.** `h_bidual` cannot be removed.
+> The Cross Property fails over `ℚ₂` in dimension 2; the counterexample is formalized in
+> `ProjSeminorm/CrossPropertyFails.lean`. See the Session 28 entry at the end of this file
+> and `README.md`.
+>
+> Everything below, up to Session 28, is kept as a record of the investigation. Read it as
+> history: the statements that `h_bidual` holds automatically in finite dimensions, that
+> the Cross Property holds over `ℚ_p` by Ingleton's theorem, that a counterexample must be
+> infinite-dimensional or live over `ℂ_p`, and that the Cross Property is "almost certainly
+> true", are all superseded.
+
 ## The Problem
 
 **Source**: Email from David Gross (see `dgemail.txt` in this directory)
@@ -1690,3 +1701,88 @@ Three incremental steps toward eliminating the 2 remaining sorries in SchneiderR
 **Project status**: COMPLETE. All theorems proven, sorry-free. The Cross Property
 `projectiveSeminorm (⨂ₜ i, m i) = ∏ i, ‖m i‖` is fully formalized for ultrametric
 normed spaces over complete non-archimedean fields.
+
+---
+
+### Session 28 (2026-12-30): COUNTEREXAMPLE — the Cross Property is false in general
+
+(The `ℓ¹` work of 2026-02-18, `L1CrossProperty.lean` and
+`reports/l1_cross_property_research.*`, was committed without a session entry.)
+
+**Result**: the original question is answered. `h_bidual` cannot be removed from
+`projectiveSeminorm_tprod_of_bidual_iso` over a general `NontriviallyNormedField`.
+
+**The example** (`ProjSeminorm/CrossPropertyFails.lean`, 242 lines, sorry-free):
+
+- `E := ℓ¹(ℚ₂³) / span{(1,1,1)}` with the quotient norm. Two-dimensional; concretely `ℚ₂²`
+  with `‖(x,y)‖ = inf_t (|x-t| + |y-t| + |t|)`, the largest norm making `e₁`, `e₂`,
+  `e₁+e₂` all of norm `≤ 1`. Not ultrametric.
+- `a`, `b` = images of the first two basis vectors, `v := a + 2 • b`.
+- `‖v‖ ≥ 3/2` (`norm_v_ge`): every representative is `(1+t, 2+t, t)`, and
+  `max(|1+t|,|t|) ≥ 1`, `max(|2+t|,|t|) ≥ 1/2`, `max(|1+t|,|2+t|) ≥ 1` force
+  `|1+t| + |2+t| + |t| ≥ 3/2` (`key`).
+- `v ⊗ v = -(a ⊗ a) + 2 • (b ⊗ b) + 2 • ((a+b) ⊗ (a+b))` (`tensor_identity`), cost
+  `1 + 1/2 + 1/2 = 2` (`proj_vv_le`).
+- So `projectiveSeminorm (v ⊗ v) ≤ 2 < 9/4 ≤ ‖v‖²` (`cross_property_fails`), and the
+  fully general statement is refuted (`not_unconditional_cross_property`).
+
+Not formalized: with `v = a + p • b` the same works over `ℚ_p` for every prime
+(`‖v‖ = 1 + 1/p`, cost `1 + 2/p`, gap `1/p²`); checked in exact arithmetic for
+`p = 2, 3, 5, 7`.
+
+**Mechanism**: three norm-one directions in a 2-dimensional space make representations
+non-unique, and in a non-archimedean field a small coefficient is absorbed into a larger
+one for free. The cross terms `2 • (a ⊗ b + b ⊗ a)` of the product representation are
+rewritten as `2 • ((a+b) ⊗ (a+b) - a ⊗ a - b ⊗ b)` and absorbed. This is exactly the
+"wrong-direction triangle inequality" obstruction of `DirectApproach.lean` being real.
+
+**Why Sessions 1–27 missed it**: the analysis assumed that over `ℚ_p` (spherically
+complete) Ingleton's theorem gives norming functionals, hence that `h_bidual` is automatic
+there and in finite dimensions, and so looked for trouble only over `ℂ_p`. Ingleton's
+theorem is about *ultrametric* normed spaces. mathlib's `NormedSpace` over `ℚ_p` only
+requires the ordinary triangle inequality. `PROOF_STRATEGY.md` (lines 197 and 307) had
+correctly identified non-ultrametric norms over non-archimedean fields as "the genuine
+frontier"; later sessions did not follow that up.
+
+Also wrong in the "Key Strategic Insight" section above: FDNP (a norming functional is
+*attained*) and `h_bidual` (a *supremum* equals the norm) are not the same condition. The
+`ℂ_p` example of Session 16 has an ultrametric norm; its supremum is `1` (take
+`φ_m(x,y) = x + λ_m y`, `‖φ_m‖ ≤ r_m/r_∞ → 1`), so `h_bidual` holds for it, and
+`projectiveSeminorm_tprod_ultrametric` covers it anyway.
+
+**What was done:**
+- Added `ProjSeminorm/CrossPropertyFails.lean` and registered it in `ProjSeminorm.lean`.
+- Rewrote the docstring of `ProjSeminorm/Counterexample.lean` (documentation-only file):
+  it previously asserted that no finite-dimensional counterexample can exist.
+- Rewrote `README.md` to state the result, list all positive theorems, and flag the older
+  reports as superseded on this point.
+- Added the banner at the top of this file.
+
+**Verification**: `lake build ProjSeminorm` succeeds with no `sorry`; `#print axioms` on
+both new theorems gives `propext`, `Classical.choice`, `Quot.sound`.
+
+**Build note**: a fresh clone has no `.lake`. Run `lake exe cache get` before
+`lake build ProjSeminorm 2>&1 | tail -40`, otherwise mathlib compiles from source.
+
+**Upstream state (checked 2026-12-30):**
+- PR #33969 is still an open draft with merge conflicts (last commit 2026-01-29).
+- Merged since: #34585, #35567, #35568 (the norm on `⨂[𝕜] i, E i` is now the projective
+  seminorm), #35569 (`injectiveSeminorm` deprecated), #40573. This project still pins
+  mathlib `v4.27.0`, where `‖x‖` is the injective seminorm.
+- mathlib master still lists multiplicativity on pure tensors as a TODO, worded with the
+  bidual condition.
+- A literature and web search found no public proof or counterexample for this question.
+  Related: Kalton, *An example in the theory of bilinear maps*, Canad. Math. Bull. 25
+  (1982), 377–379. Read over the field `(ℂ, |·|^p)`, `0 < p < 1`, his space `E` has
+  projective seminorm zero on `E ⊗ E` (our translation, not formalized).
+
+**Remaining positive results are unaffected**: bidual, RCLike, ultrametric
+(finite-dimensional factors), `ℓ¹`-type, and the collinear cancellation trick.
+
+**Next session could:**
+1. Report the counterexample to David Gross and Davood Haji Taghi Tehrani.
+2. Port the project to current mathlib (the norm instance and several names changed).
+3. Look for the condition that characterizes the Cross Property. `h_bidual` is sufficient
+   but not necessary (the `ℓ¹` norm on `ℚ_p²` satisfies the Cross Property but not
+   `h_bidual`).
+4. Formalize the general-`p` version, or compute `π(v ⊗ v)` exactly.
